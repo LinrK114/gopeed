@@ -1,0 +1,93 @@
+# 编译 Gopeed 移动端绑定库 libgopeed-<abi>.aar
+# 用法：fork GopeedLab/gopeed 后，把本文件放到 fork 仓库的 .github/workflows/ 目录，
+#       然后 Actions 页面手动触发，填好版本 ref 和手机 ABI，产物在 Artifacts 下载。
+#
+# ⚠️ 最关键：ref 必须填你那个网盘 APP 内置的 Gopeed 版本 tag（不是随便用 main），
+#    版本不一致会导致 APP 识别不到内核 / 导入后依旧“未导入”。
+#    核对方式：看 APP 关于页里的 gopeed 版本号，去 gopeed Releases 找对应 tag（如 v1.6.1）。
+
+name: Build libgopeed AAR
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Gopeed 版本 tag / 分支（必须与 APP 内置版本一致）"
+        required: true
+        default: "main"
+      abi:
+        description: "目标 ABI（绝大多数手机选 arm64-v8a）"
+        required: true
+        default: "arm64-v8a"
+        type: choice
+        options:
+          - arm64-v8a
+          - armeabi-v7a
+          - x86_64
+
+env:
+  GO_VERSION: "1.23"
+  ANDROID_API: "21"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 源码
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Setup JDK（gomobile 打 AAR 需要）
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: 安装 Android NDK r26d
+        run: |
+          mkdir -p ${{ runner.workspace }}/ndk
+          curl -sSL -o ndk.zip "https://dl.google.com/android/repository/android-ndk-r26d-linux.zip"
+          unzip -q ndk.zip -d ${{ runner.workspace }}/ndk
+          echo "ANDROID_NDK_HOME=${{ runner.workspace }}/ndk/android-ndk-r26d" >> $GITHUB_ENV
+          echo "ANDROID_HOME=${{ runner.workspace }}/ndk" >> $GITHUB_ENV
+
+      - name: 安装 gomobile / gobind 并初始化
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          export PATH=$PATH:$(go env GOPATH)/bin
+          gomobile init
+
+      - name: ABI 映射到 gomobile target
+        id: abi
+        run: |
+          case "${{ inputs.abi }}" in
+            arm64-v8a)   echo "target=android/arm64"  >> "$GITHUB_OUTPUT" ;;
+            armeabi-v7a) echo "target=android/arm"    >> "$GITHUB_OUTPUT" ;;
+            x86_64)      echo "target=android/amd64"  >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: 编译 AAR
+        run: |
+          export PATH=$PATH:$(go env GOPATH)/bin
+          gomobile bind \
+            -tags nosqlite \
+            -ldflags="-w -s -checklinkname=0" \
+            -o "libgopeed-${{ inputs.abi }}.aar" \
+            -target="${{ steps.abi.outputs.target }}" \
+            -androidapi "${{ env.ANDROID_API }}" \
+            -javapkg="com.gopeed" \
+            github.com/GopeedLab/gopeed/bind/mobile
+
+      - name: 上传产物 AAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: libgopeed-${{ inputs.abi }}
+          path: libgopeed-${{ inputs.abi }}.aar
+          retention-days: 14
