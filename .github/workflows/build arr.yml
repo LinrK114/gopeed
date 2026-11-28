@@ -46,7 +46,7 @@ jobs:
       - name: Install ndk;r26d
         uses: android-actions/setup-android@v3
         with:
-          packages: 'ndk;r26d'
+          packages: 'ndk;26.2.11394342'
 
       - name: 安装 gomobile / gobind 并初始化
         run: |
