@@ -34,11 +34,10 @@ jobs:
           go-version: '1.23'
           cache: true
 
-      - name: 安装 Android NDK r26d
-        uses: nttld/setup-ndk@v1
+      - name: Setup Android SDK + NDK
+        uses: android-actions/setup-android@v3
         with:
-          ndk-version: r26d
-          local-cache: true
+          packages: 'platforms;android-33,build-tools;33.0.2,ndk;r26d'
 
       - name: 安装 gomobile / gobind 并初始化
         run: |
@@ -58,13 +57,9 @@ jobs:
           esac
 
       - name: 编译 AAR
-        env:
-          ANDROID_HOME: ${{ steps.setup-ndk.outputs.ANDROID_HOME }}
-          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ANDROID_HOME }}
         run: |
           set -e
           go env -w GOPROXY=https://goproxy.cn,direct
-          # 关键修复：加入 tool 依赖
           go get -tool golang.org/x/mobile/cmd/gobind
           go mod tidy
           export PATH=$PATH:$(go env GOPATH)/bin
@@ -82,4 +77,5 @@ jobs:
         with:
           name: libgopeed-${{ inputs.abi }}
           path: libgopeed-${{ inputs.abi }}.aar
+
 
