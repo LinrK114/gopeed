@@ -37,8 +37,8 @@ jobs:
       - name: Setup Android SDK + NDK
         uses: android-actions/setup-android@v3
         with:
-          # 包名逗号后必须加空格，sdkmanager才能识别多个包
-          packages: 'platforms;android-33, build-tools;33.0.2, ndk;r26d'
+          # 重点：包之间仅英文逗号，不加空格，末尾禁止逗号
+          packages: 'platforms;android-33,build-tools;33.0.2,ndk;r26d'
 
       - name: 安装 gomobile / gobind 并初始化
         run: |
@@ -78,6 +78,7 @@ jobs:
         with:
           name: libgopeed-${{ inputs.abi }}
           path: libgopeed-${{ inputs.abi }}.aar
+
 
 
 
