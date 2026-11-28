@@ -34,11 +34,19 @@ jobs:
           go-version: '1.23'
           cache: true
 
-      - name: Setup Android SDK + NDK
+      # 重点：每次调用仅传一个包，规避action不支持多包同传的bug
+      - name: Install platforms;android-33
         uses: android-actions/setup-android@v3
         with:
-          # 重点：包之间仅英文逗号，不加空格，末尾禁止逗号
-          packages: 'platforms;android-33,build-tools;33.0.2,ndk;r26d'
+          packages: 'platforms;android-33'
+      - name: Install build‑tools;33.0.2
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;33.0.2'
+      - name: Install ndk;r26d
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'ndk;r26d'
 
       - name: 安装 gomobile / gobind 并初始化
         run: |
@@ -78,6 +86,7 @@ jobs:
         with:
           name: libgopeed-${{ inputs.abi }}
           path: libgopeed-${{ inputs.abi }}.aar
+
 
 
 
